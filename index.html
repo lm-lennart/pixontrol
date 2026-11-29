@@ -324,11 +324,10 @@ summary::-webkit-details-marker { display: none; }
     const t = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`;
     return new TextEncoder().encode(`{"Command":"Device\\/SetUTC","Utc":${Math.floor(n / 1000)},"Time":"${t}"}`);
   }
+  // Datum/Uhrzeit (hass-divoom „set date time“): 18 [JJ] [Jahrhundert] [Monat] [Tag] [h] [min] [s] [Wochentag 0=So]
   function syncTime() {
-    const d = new Date(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
-    const wk = Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 864e5 + 1) / 7);
-    return [0x18, d.getFullYear() % 100, wk, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getDay()];
+    const d = new Date();
+    return [0x18, d.getFullYear() % 100, Math.floor(d.getFullYear() / 100), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getDay()];
   }
   function register() {
     const r = controllerId().replace(/-/g, "").toUpperCase();
@@ -352,6 +351,7 @@ summary::-webkit-details-marker { display: none; }
     $("veil").hidden = true;
     $("controls").setAttribute("aria-disabled", "false");
     $("power").disabled = false; powerOn = true; setPowerUi();
+    await send(syncTime()); await sleep(GAP);                // Uhrzeit nach dem Entsperren erneut stellen
     await send([0x74, +$("bright").value]); await sleep(GAP);
     await send(clockPayload()); await sleep(GAP);
     await send([0x8A, 0x01, 0x00]); await sleep(GAP);
@@ -365,7 +365,7 @@ summary::-webkit-details-marker { display: none; }
     return [0x45, 0x00, $("h24").checked ? 1 : 0, face, 0x01, 0x00, 0x00, $("cal").checked ? 1 : 0, ...rgb(colour)];
   }
   // zusätzlich die Uhr als Start-Kanal speichern (8a 01 00), damit der Pixoo nicht auf den GIF-Kanal zurückfällt
-  function sendClock() { if (ready) enqueue(async () => { await send(clockPayload()); await sleep(GAP); await send([0x8A, 0x01, 0x00]); }); }
+  function sendClock() { if (ready) enqueue(async () => { await send(syncTime()); await sleep(GAP); await send(clockPayload()); await sleep(GAP); await send([0x8A, 0x01, 0x00]); }); }
 
   function onDisconnected() {
     ready = false; wChar = null;
