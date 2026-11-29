@@ -1,0 +1,345 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pixoo BLE Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: eine schmale Werkbank-Spalte – Verbindung oben, Testknöpfe in Gruppen, darunter das Protokoll wie ein Terminal */
+:root {
+  --bg: #f3f4f6;
+  --panel: #ffffff;
+  --fg: #16181d;
+  --muted: #5d6370;
+  --line: #dfe2e8;
+  --accent: #2f6fe4;
+  --accent-fg: #ffffff;
+  --ok: #1f8a4c;
+  --warn: #b26a00;
+  --bad: #c0392b;
+  --term-bg: #12151b;
+  --term-fg: #cfd6e4;
+  --term-dim: #7d8799;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115; --panel: #181b22; --fg: #e8ebf2; --muted: #9aa2b2; --line: #2a2f3a;
+    --accent: #5b8ff0; --accent-fg: #0b0d12; --ok: #3fbf74; --warn: #e0a030; --bad: #ef6b5b;
+    --term-bg: #0a0c10; --term-fg: #cfd6e4; --term-dim: #6c7588;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --panel: #181b22; --fg: #e8ebf2; --muted: #9aa2b2; --line: #2a2f3a;
+  --accent: #5b8ff0; --accent-fg: #0b0d12; --ok: #3fbf74; --warn: #e0a030; --bad: #ef6b5b;
+  --term-bg: #0a0c10; --term-fg: #cfd6e4; --term-dim: #6c7588;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 640px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 1.35rem; font-weight: 600; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; font-size: 0.9rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; font-weight: 500; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  padding: 10px 14px; cursor: pointer; min-height: 44px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.status { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.swatch { width: 18px; height: 18px; border-radius: 4px; display: inline-block; vertical-align: -3px; margin-right: 6px; border: 1px solid var(--line); }
+.log { background: var(--term-bg); color: var(--term-fg); font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+  border-radius: 10px; padding: 10px 12px; height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; min-width: 0; }
+.log .tx { color: var(--term-fg); } .log .rx { color: #7fd4a0; } .log .info { color: var(--term-dim); } .log .err { color: #ff8a7a; }
+.notice { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--panel); border-radius: 8px; font-size: 0.9rem; }
+code { font-family: var(--font-mono); font-size: 0.85em; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Pixoo BLE Test</h1>
+    <p class="sub">Steuert den Pixoo Max direkt vom iPhone über Bluetooth LE – Format „FE EF AA 55“ mit Anmeldung, über den Transparent-UART-Dienst <code>49535343-…</code>.</p>
+  </header>
+
+  <div id="nobt" class="notice" hidden>
+    Dieser Browser kann kein Web Bluetooth. Öffne die Seite in <b>Bluefy</b> oder <b>WebBLE</b> auf dem iPhone (Safari kann das nicht).
+  </div>
+
+  <section class="panel" aria-labelledby="l-conn">
+    <div class="label" id="l-conn">Verbindung</div>
+    <div class="status"><span id="dot" class="dot"></span><span id="state">Nicht verbunden</span></div>
+    <div class="row">
+      <button id="btnConnect" class="primary">Pixoo verbinden</button>
+      <button id="btnInit" disabled>Anmeldung erneut senden</button>
+      <button id="btnDisconnect" disabled>Trennen</button>
+    </div>
+    <p class="hint">Vorher PixooStats am PC beenden, die Divoom-App schließen und in nRF Connect „Disconnect“ tippen (nRF Connect am besten ganz beenden). Die Auswahl zeigt alle Bluetooth-Geräte in der Nähe.</p>
+    <p class="hint" hidden> Nach dem Verbinden läuft die Anmeldung automatisch (rund 30 Befehle, ca. 3 Sekunden).</p>
+  </section>
+
+  <section class="panel" aria-labelledby="l-tests">
+    <div class="label" id="l-tests">Tests</div>
+    <div class="row">
+      <button data-cmd="bright10" disabled>Helligkeit 10 %</button>
+      <button data-cmd="bright100" disabled>Helligkeit 100 %</button>
+    </div>
+    <div class="row">
+      <button data-cmd="red" disabled><span class="swatch" style="background:#ff0000"></span>Rot</button>
+      <button data-cmd="green" disabled><span class="swatch" style="background:#00ff00"></span>Grün</button>
+      <button data-cmd="blue" disabled><span class="swatch" style="background:#0040ff"></span>Blau</button>
+      <button data-cmd="clock" disabled>Uhr</button>
+    </div>
+    <div class="row">
+      <button data-cmd="imgA" disabled>Testbild (mit Vorspann)</button>
+      <button data-cmd="imgB" disabled>Testbild (ohne Vorspann)</button>
+    </div>
+    <p class="hint">Das Testbild hat vier farbige Viertel (rot, grün, blau, weiß) im 32×32-Format von PixooStats. Bitte sag mir, welche Knöpfe am Pixoo etwas bewirken.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="l-log">
+    <div class="row" style="justify-content: space-between;">
+      <div class="label" id="l-log">Protokoll</div>
+      <div class="row">
+        <button id="btnCopy">Kopieren</button>
+        <button id="btnClear">Leeren</button>
+      </div>
+    </div>
+    <div id="log" class="log" role="log" aria-live="polite"></div>
+    <p class="hint"><b>→</b> gesendet, <b>←</b> Antwort vom Pixoo. Den Inhalt kannst du kopieren und mir schicken.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const SERVICE = "49535343-fe7d-4ae5-8fa9-9fafd205e455";
+  const WRITE   = "49535343-8841-43f4-a8d4-ecbe34729bb3";
+  const NOTIFY  = "49535343-1e4d-4bd9-ba61-23c647249616";
+  const CHUNK = 138, THROTTLE = 60;
+
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  const hex = (u8) => Array.from(u8, b => b.toString(16).padStart(2, "0")).join(" ");
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  function log(cls, text) {
+    const t = new Date().toTimeString().slice(0, 8);
+    const line = document.createElement("div");
+    line.className = cls;
+    line.textContent = `${t} ${text}`;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function setState(text, kind) {
+    $("state").textContent = text;
+    $("dot").className = "dot" + (kind ? " " + kind : "");
+  }
+
+  // ---------- Sitzung ----------
+  let device = null, wChar = null, nChar = null;
+  let seq = 1, slot = 0, ready = false, busy = false;
+
+  function controllerId() {
+    let id = null;
+    try { id = localStorage.getItem("pixoo-ble-controller"); } catch (e) {}
+    if (!id) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+      try { localStorage.setItem("pixoo-ble-controller", id); } catch (e) {}
+    }
+    return id;
+  }
+
+  // FE EF AA 55 [len lo hi] [seq hi lo 00 00 00] [payload] [crc lo hi]
+  function packet(payload) {
+    const s = seq; seq = (seq + 1) & 0xffff;
+    const contentLen = 2 + 3 + payload.length + 2;
+    const content = new Uint8Array(5 + payload.length);
+    content[0] = (s >> 8) & 0xff; content[1] = s & 0xff;
+    content.set(payload, 5);
+    let sum = (contentLen & 0xff) + ((contentLen >> 8) & 0xff);
+    for (const b of content) sum += b;
+    const out = new Uint8Array(6 + content.length + 2);
+    out.set([0xfe, 0xef, 0xaa, 0x55, contentLen & 0xff, (contentLen >> 8) & 0xff], 0);
+    out.set(content, 6);
+    out[out.length - 2] = sum & 0xff; out[out.length - 1] = (sum >> 8) & 0xff;
+    return out;
+  }
+
+  async function writeRaw(pkt, label) {
+    for (let o = 0; o < pkt.length; o += CHUNK) {
+      const chunk = pkt.slice(o, o + CHUNK);
+      if (wChar.writeValueWithoutResponse) await wChar.writeValueWithoutResponse(chunk);
+      else await wChar.writeValue(chunk);
+    }
+    log("tx", `→ ${label ? label + "  " : ""}${hex(pkt)}`);
+  }
+  const send = (payload, label) => writeRaw(packet(Uint8Array.from(payload)), label);
+
+  function setUtcPayload() {
+    const now = new Date();
+    const p2 = (n) => String(n).padStart(2, "0");
+    const time = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`;
+    const json = `{"Command":"Device\\/SetUTC","Utc":${Math.floor(now.getTime() / 1000)},"Time":"${time}"}`;
+    return new TextEncoder().encode(json);
+  }
+  function syncTimePayload() {
+    const d = new Date();
+    // ISO-Kalenderwoche
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+    const week = Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7);
+    return [0x18, d.getFullYear() % 100, week, d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getDay()];
+  }
+  function registerPayload() {
+    const raw = controllerId().replace(/-/g, "").toUpperCase();
+    const snippet = (raw.slice(0, 8) + "-" + raw.slice(8, 12) + "-" + raw.slice(12, 14)).slice(0, 16);
+    return [0x4f, ...new TextEncoder().encode(snippet)];
+  }
+  const FONT_BLOB = [
+    0x5D,0xEA,0x07,0x05,0x11,0x14,0x00,0x28,0x16,0x02,0x14,0x0B,0x12,0x0A,0x10,0x0A,
+    0x12,0x01,0x13,0x01,0x15,0x01,0x15,0x01,0x11,0x01,0x0E,0x0A,0x0D,0x0A,0x0D,0x0A,
+    0x0F,0x01,0x14,0x01,0x16,0x01,0x13,0x01,0x11,0x01,0x0E,0x0A,0x0D,0x0A,0x0C,0x0C,
+    0x0D,0x04,0x11,0x04,0x12,0x03,0x10,0x04,0x0D,0x02,0x0C,0x0B,0x0B,0x0C,0x0B,0x0C,
+    0x0D,0x03,0x11,0x03,0x13,0x02,0x0F,0x02,0x0E,0x01,0x0D,0x0A,0x0C,0x0A,0x0C,0x0A,
+    0x0D,0x02,0x10,0x03,0x11,0x03,0x10,0x03];
+
+  // Anmeldung wie die Divoom-iPhone-App (nach divoom-protocol, MIT)
+  async function initSession() {
+    busy = true; setButtons();
+    seq = 1; slot = 0;
+    setState("Anmeldung läuft …", "warn");
+    log("info", "Anmeldung: SetUTC, Zeit, Abfragen, Controller registrieren, Freischalten");
+    await writeRaw(packet(setUtcPayload()), "SetUTC");
+    seq = 0x0101;                                   // ab jetzt „angemeldet“
+    await send(syncTimePayload(), "Zeit"); await sleep(THROTTLE);
+    const q = [[0xBD,0x1F,0x01],[0x8E,0x00],[0xBD,0x13],[0xBD,0x18],[0xBD,0x15],[0xBD,0x17,0xFF],[0xBD,0x25,0x00],[0xBD,0x26,0x00],
+               [0xBD,0x27],[0x46],[0x26,0xFF],[0x15],[0xB6,0xFF],[0x97,0x00],[0x36],[0x37,0x00],[0x8A,0x00],[0xB0],[0xA2],[0x42],[0x59],[0x76]];
+    for (const p of q) { await send(p); await sleep(THROTTLE); }
+    await send(registerPayload(), "Controller"); await sleep(THROTTLE);
+    for (const p of [[0x76],[0x27,0x02],[0x5F,0x15,0x0B]]) { await send(p); await sleep(THROTTLE); }
+    await send(FONT_BLOB, "Datenblock"); await sleep(THROTTLE);
+    await send([0x9B,0x01,0x4E,0x6F,0x62,0x02,0x41,0x04,0x00,0x00]); await sleep(THROTTLE);
+    await sleep(1000);
+    await send([0xBA,0x01], "Geräteinfo");
+    await send(registerPayload(), "Controller");
+    for (const p of [[0x76],[0x27,0x02]]) { await send(p); await sleep(THROTTLE); }
+    await send([0xBD,0x2F,0x02], "Freischalten"); await sleep(THROTTLE);
+    await send([0x31]); await sleep(THROTTLE);
+    ready = true; busy = false;
+    setState("Verbunden und angemeldet – jetzt die Tests ausprobieren", "ok");
+    log("info", "Anmeldung fertig");
+    setButtons();
+  }
+
+  // ---------- Testbild 32×32 im PixooStats-Format ----------
+  function testImagePayload() {
+    const pal = [[255,0,0],[0,255,0],[0,64,255],[255,255,255]];
+    const idx = new Uint8Array(1024);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) idx[y * 32 + x] = (y < 16 ? 0 : 2) + (x < 16 ? 0 : 1);
+    const bits = 2;
+    const data = new Uint8Array(Math.ceil(1024 * bits / 8) + 1);  // +1 wie PixooStats
+    let bit = 0;
+    for (const v of idx) { const bi = bit >> 3, off = bit & 7; data[bi] |= (v << off) & 0xff; if (off + bits > 8) data[bi + 1] |= v >> (8 - off); bit += bits; }
+    const n = pal.length;
+    const fs = 8 + n * 3 + data.length;
+    const out = [0x44, 0x00, 0x0A, 0x0A, 0x04, 0xAA, fs & 0xff, fs >> 8, 0x00, 0x00, 0x03, n & 0xff, n >> 8];
+    for (const c of pal) out.push(...c);
+    out.push(...data);
+    return out;
+  }
+  async function sendImage(withPreamble) {
+    if (withPreamble) {
+      const s = slot; slot = (slot + 3) & 0xff;
+      await send([0xBD, 0x31, s, 0x01], "Bild-Vorspann"); await sleep(THROTTLE);
+      await send([0x9F, (s + 0xB1) & 0xff]); await sleep(THROTTLE);
+    }
+    await send(testImagePayload(), "Bild");
+  }
+
+  const actions = {
+    bright10: () => send([0x74, 10], "Helligkeit 10"),
+    bright100: () => send([0x74, 100], "Helligkeit 100"),
+    red: () => send([0x45, 0x01, 255, 0, 0, 100, 0x00, 0x01], "Rot"),
+    green: () => send([0x45, 0x01, 0, 255, 0, 100, 0x00, 0x01], "Grün"),
+    blue: () => send([0x45, 0x01, 0, 64, 255, 100, 0x00, 0x01], "Blau"),
+    clock: () => send([0x45, 0x00], "Uhr"),
+    imgA: () => sendImage(true),
+    imgB: () => sendImage(false),
+  };
+
+  // ---------- Verbinden ----------
+  function setButtons() {
+    const connected = !!(device && device.gatt && device.gatt.connected);
+    $("btnConnect").disabled = connected || busy;
+    $("btnDisconnect").disabled = !connected;
+    $("btnInit").disabled = !connected || busy;
+    document.querySelectorAll("[data-cmd]").forEach(b => b.disabled = !connected || busy || !ready);
+  }
+
+  async function connect() {
+    try {
+      busy = true; setButtons();
+      setState("Gerät auswählen …", "warn");
+      // Alle Geräte zeigen: der Pixoo nennt seinen Namen nicht zuverlässig im Werbepaket
+      device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [SERVICE],
+      });
+      device.addEventListener("gattserverdisconnected", () => {
+        ready = false; busy = false; setState("Verbindung getrennt", "bad"); log("info", "Verbindung getrennt"); setButtons();
+      });
+      setState(`Verbinde mit ${device.name || "Gerät"} …`, "warn");
+      const server = await device.gatt.connect();
+      const svc = await server.getPrimaryService(SERVICE);
+      wChar = await svc.getCharacteristic(WRITE);
+      nChar = await svc.getCharacteristic(NOTIFY);
+      nChar.addEventListener("characteristicvaluechanged", (e) => {
+        log("rx", "← " + hex(new Uint8Array(e.target.value.buffer)));
+      });
+      await nChar.startNotifications();
+      log("info", `Verbunden mit ${device.name || "Gerät"}, Antworten abonniert`);
+      await initSession();
+    } catch (e) {
+      busy = false;
+      log("err", "Fehler: " + (e && e.message ? e.message : e));
+      setState(device && device.gatt && device.gatt.connected ? "Verbunden, aber Fehler" : "Nicht verbunden", "bad");
+      setButtons();
+    }
+  }
+
+  $("btnConnect").addEventListener("click", connect);
+  $("btnDisconnect").addEventListener("click", () => { try { device.gatt.disconnect(); } catch (e) {} });
+  $("btnInit").addEventListener("click", async () => {
+    try { await initSession(); } catch (e) { busy = false; log("err", "Fehler: " + e.message); setButtons(); }
+  });
+  document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", async () => {
+    busy = true; setButtons();
+    try { await actions[b.dataset.cmd](); } catch (e) { log("err", "Fehler: " + (e && e.message ? e.message : e)); }
+    busy = false; setButtons();
+  }));
+  $("btnClear").addEventListener("click", () => { logEl.textContent = ""; });
+  $("btnCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(logEl.innerText); $("btnCopy").textContent = "Kopiert"; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(logEl); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $("btnCopy").textContent = "Markiert"; }
+    setTimeout(() => { $("btnCopy").textContent = "Kopieren"; }, 1500);
+  });
+
+  if (!navigator.bluetooth) {
+    $("nobt").hidden = false;
+    $("btnConnect").disabled = true;
+    setState("Web Bluetooth nicht verfügbar", "bad");
+    log("info", "navigator.bluetooth fehlt – bitte in Bluefy oder WebBLE öffnen.");
+  } else {
+    log("info", "Bereit. „Pixoo verbinden“ antippen und „Pixoo-Max-L“ auswählen (ohne Namen: das Gerät mit dem stärksten Signal, ca. −70 dBm).");
+  }
+  setButtons();
+})();
+</script>
+
+</body></html>
