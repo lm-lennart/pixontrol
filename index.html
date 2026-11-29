@@ -48,6 +48,8 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 var(--
 .veil[hidden] { display: none; }
 .big { font: 600 1rem var(--font); color: #0b0d12; background: var(--fg); border: 0; border-radius: 14px; padding: 15px 26px; cursor: pointer; min-height: 52px; }
 .big:disabled { opacity: 0.6; }
+.veilbox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.link { font: 500 0.85rem var(--font); color: var(--muted); background: none; border: 0; padding: 10px; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
 .faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .face { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 9px; background: var(--surface); border: 1px solid var(--line);
@@ -101,7 +103,8 @@ summary::-webkit-details-marker { display: none; }
 
   <div class="screen">
     <canvas id="preview" width="32" height="32" aria-label="Vorschau der Uhr"></canvas>
-    <div id="veil" class="veil"><button id="connect" class="big" type="button">Verbinden</button></div>
+    <div id="veil" class="veil"><div class="veilbox"><button id="connect" class="big" type="button">Verbinden</button>
+      <button id="allDevices" class="link" type="button" hidden>Alle Geräte anzeigen</button></div></div>
   </div>
 
   <div id="controls" aria-disabled="true" style="display: contents;">
@@ -407,13 +410,18 @@ summary::-webkit-details-marker { display: none; }
     toast(prev ? (changed ? `${changed} Einstellung(en) geändert – gelb markiert` : "Keine Änderung seit dem letzten Auslesen") : "Ausgelesen und gespeichert");
   }
 
-  async function choose() {
-    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SERVICE] });
+  // Auswahl nur mit Geräten, deren Name mit „Pixoo“ beginnt; „Alle Geräte“ als Ausweg, falls iOS den Namen nicht kennt
+  async function choose(all) {
+    const opts = all ? { acceptAllDevices: true, optionalServices: [SERVICE] }
+                     : { filters: [{ namePrefix: "Pixoo" }, { namePrefix: "pixoo" }, { namePrefix: "PIXOO" }], optionalServices: [SERVICE] };
+    const dev = await navigator.bluetooth.requestDevice(opts);
     store.set("deviceId", dev.id);
     await enqueue(() => connectTo(dev));
   }
-  async function connect() {
+  async function connect(all) {
+    all = all === true;
     if (!navigator.bluetooth) { toast("Bitte in Bluefy öffnen"); return; }
+    $("allDevices").hidden = true;
     $("connect").disabled = true;
     try {
       if (!device && navigator.bluetooth.getDevices) {
@@ -424,13 +432,13 @@ summary::-webkit-details-marker { display: none; }
       }
       if (device && !device.gatt.connected) {
         await enqueue(() => connectTo(device));
-        if (!ready) { device = null; await choose(); }
+        if (!ready) { device = null; await choose(all); }
       } else {
-        await choose();
+        await choose(all);
       }
       if (!ready) throw new Error("Anmeldung fehlgeschlagen");
     } catch (e) {
-      if (e && e.name === "NotFoundError") setChip("off", "Getrennt");
+      if (e && e.name === "NotFoundError") { setChip("off", "Getrennt"); if (!all) $("allDevices").hidden = false; }
       else { setChip("err", "Fehler"); toast("Verbindung fehlgeschlagen"); log("err", String(e && e.message || e)); }
     } finally { $("connect").disabled = false; }
   }
@@ -451,8 +459,9 @@ summary::-webkit-details-marker { display: none; }
     try { await navigator.clipboard.writeText(lastReadout); toast("Ergebnis kopiert"); }
     catch (e) { const r = document.createRange(); r.selectNodeContents($("readoutBox")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Ergebnis markiert"); }
   });
-  $("connect").addEventListener("click", connect);
-  $("chip").addEventListener("click", () => { if (!ready) connect(); });
+  $("connect").addEventListener("click", () => connect(false));
+  $("allDevices").addEventListener("click", () => connect(true));
+  $("chip").addEventListener("click", () => { if (!ready) connect(false); });
   $("bright").addEventListener("input", (e) => setBright(+e.target.value, false));
   $("bright").addEventListener("change", (e) => setBright(+e.target.value, true));
   $("reinit").addEventListener("click", () => { if (device && device.gatt.connected) enqueue(login); });
