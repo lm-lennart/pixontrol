@@ -84,6 +84,7 @@ summary::-webkit-details-marker { display: none; }
 .log { margin-top: 8px; background: #08090b; color: #aeb6c6; font: 11px/1.5 ui-monospace, "SF Mono", Menlo, monospace; border-radius: 10px;
   padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .log .rx { color: #7fd4a0; } .log .err { color: var(--bad); }
+.log b { color: #ffd46b; font-weight: 600; }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0;
   background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-weight: 500;
   transition: opacity 0.2s, transform 0.2s; pointer-events: none; max-width: calc(100% - 32px); text-align: center; }
@@ -122,6 +123,11 @@ summary::-webkit-details-marker { display: none; }
       <button class="small" id="disconnect" type="button">Trennen</button>
       <button class="small" id="copy" type="button">Protokoll kopieren</button>
     </div>
+    <div class="row">
+      <button class="small" id="readout" type="button">Einstellungen auslesen</button>
+      <button class="small" id="copyReadout" type="button">Ergebnis kopieren</button>
+    </div>
+    <div id="readoutBox" class="log" hidden></div>
     <div id="log" class="log" role="log"></div>
   </details>
 </div>
@@ -343,10 +349,64 @@ summary::-webkit-details-marker { display: none; }
     const svc = await server.getPrimaryService(SERVICE);
     wChar = await svc.getCharacteristic(WRITE);
     const n = await svc.getCharacteristic(NOTIFY);
-    n.addEventListener("characteristicvaluechanged", (e) => log("rx", "← " + hex(new Uint8Array(e.target.value.buffer))));
+    n.addEventListener("characteristicvaluechanged", (e) => { const v = new Uint8Array(e.target.value.buffer); log("rx", "← " + hex(v)); onRx(v); });
     await n.startNotifications();
     await login();
   }
+  // ---------- Einstellungen auslesen (nur Abfragen, die die Divoom-App selbst beim Verbinden sendet) ----------
+  let rxBuf = [], frames = null;
+  function onRx(v) {
+    if (!frames) return;
+    rxBuf.push(...v);
+    // klassischer Rahmen: 01 len_lo len_hi [len Bytes] 02
+    for (;;) {
+      const st = rxBuf.indexOf(0x01);
+      if (st < 0) { rxBuf = []; return; }
+      if (st > 0) rxBuf = rxBuf.slice(st);
+      if (rxBuf.length < 3) return;
+      const total = (rxBuf[1] | rxBuf[2] << 8) + 4;
+      if (rxBuf.length < total) return;
+      const f = rxBuf.slice(0, total); rxBuf = rxBuf.slice(total);
+      if (f[total - 1] === 0x02) frames.push(f);
+    }
+  }
+  const QUERIES = [[0x46],[0xa2],[0xb0],[0x26,0xff],[0x59],[0x76],[0x8a,0x00],[0x36],[0x37,0x00],[0x15],[0xb6,0xff],[0x97,0x00],[0x8e,0x00],
+    [0xbd,0x13],[0xbd,0x15],[0xbd,0x17,0xff],[0xbd,0x18],[0xbd,0x1f,0x01],[0xbd,0x25,0x00],[0xbd,0x26,0x00],[0xbd,0x27],[0x42]];
+  let lastReadout = "";
+  async function readout() {
+    if (!ready) { toast("Erst verbinden"); return; }
+    frames = []; rxBuf = [];
+    await enqueue(async () => { for (const q of QUERIES) { await send(q); await sleep(120); } await sleep(800); });
+    const got = frames; frames = null;
+    const res = {};
+    for (const f of got) {
+      const cmd = f[4];
+      if (cmd === 0x33 || cmd === 0xf7) continue;          // Quittungen und Herzschlag
+      const data = f.slice(6, f.length - 3);
+      const key = (cmd === 0xbd ? "bd " + (data[0] ?? 0).toString(16).padStart(2, "0") : cmd.toString(16).padStart(2, "0"));
+      res[key] = hex(data);
+    }
+    const prev = store.get("readout", null);
+    const box = $("readoutBox"); box.hidden = false; box.textContent = "";
+    const lines = [];
+    for (const k of Object.keys(res).sort()) {
+      const line = document.createElement("div");
+      const cur = res[k].split(" "), old = prev && prev[k] ? prev[k].split(" ") : null;
+      line.append(k.padEnd(6) + "→ ");
+      cur.forEach((b, i) => {
+        const span = document.createElement(old && old[i] !== b ? "b" : "span");
+        span.textContent = b + " "; line.appendChild(span);
+      });
+      if (old && old.length !== cur.length) { const m = document.createElement("b"); m.textContent = `(vorher ${old.length} Bytes)`; line.appendChild(m); }
+      box.appendChild(line);
+      lines.push(`${k} → ${res[k]}` + (old && res[k] !== prev[k] ? `   [vorher: ${prev[k]}]` : ""));
+    }
+    lastReadout = new Date().toLocaleString("de-DE") + "\n" + lines.join("\n");
+    store.set("readout", res);
+    const changed = prev ? Object.keys(res).filter(k => res[k] !== prev[k]).length : 0;
+    toast(prev ? (changed ? `${changed} Einstellung(en) geändert – gelb markiert` : "Keine Änderung seit dem letzten Auslesen") : "Ausgelesen und gespeichert");
+  }
+
   async function choose() {
     const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SERVICE] });
     store.set("deviceId", dev.id);
@@ -385,6 +445,12 @@ summary::-webkit-details-marker { display: none; }
     if (final || Date.now() - brightSent > 150) run(); else brightTimer = setTimeout(run, 150);
   }
 
+  $("readout").addEventListener("click", readout);
+  $("copyReadout").addEventListener("click", async () => {
+    if (!lastReadout) { toast("Erst auslesen"); return; }
+    try { await navigator.clipboard.writeText(lastReadout); toast("Ergebnis kopiert"); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($("readoutBox")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Ergebnis markiert"); }
+  });
   $("connect").addEventListener("click", connect);
   $("chip").addEventListener("click", () => { if (!ready) connect(); });
   $("bright").addEventListener("input", (e) => setBright(+e.target.value, false));
