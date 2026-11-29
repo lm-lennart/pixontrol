@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: eine Fernbedienung – oben das Display als Vorschau, darunter Modus-Leiste, ganz unten der Helligkeitsregler */
+/* Layout: Fernbedienung – oben das Display, darunter die Zifferblätter als Kacheln, Farbe, unten der Helligkeitsregler */
 :root {
   --bg: #0e0f13;
   --surface: #181a21;
@@ -20,7 +20,6 @@
   --accent: #7aa2ff;
   --ok: #43c47b;
   --bad: #ff6b5e;
-  --led-off: #15171c;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
@@ -31,7 +30,6 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 var(--
 .app { max-width: 460px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 18px;
   padding-block: 14px 22px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
-/* Kopf */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.01em; }
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--surface);
@@ -42,48 +40,34 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 var(--
 .chip[data-state="err"] .dot { background: var(--bad); }
 @keyframes pulse { 50% { opacity: 0.3; } }
 
-/* Display-Vorschau */
-.screen { position: relative; aspect-ratio: 1; width: 100%; max-width: 100%; border-radius: 22px; background: #050506; padding: 14px;
+.screen { position: relative; aspect-ratio: 1; width: 78%; max-width: 100%; margin: 0 auto; border-radius: 22px; background: #050506; padding: 12px;
   box-shadow: inset 0 0 0 1px #1d2027, 0 20px 50px -25px rgba(0,0,0,0.8); }
 .screen canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 6px; }
-.screen .veil { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 22px; background: rgba(5,5,6,0.55);
+.veil { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 22px; background: rgba(5,5,6,0.55);
   backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-.screen .veil[hidden] { display: none; }
+.veil[hidden] { display: none; }
 .big { font: 600 1rem var(--font); color: #0b0d12; background: var(--fg); border: 0; border-radius: 14px; padding: 15px 26px; cursor: pointer; min-height: 52px; }
 .big:disabled { opacity: 0.6; }
 
-/* Modus-Leiste */
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface); border-radius: 14px; border: 1px solid var(--line); }
-.seg button { font: 600 0.92rem var(--font); color: var(--muted); background: transparent; border: 0; border-radius: 10px; padding: 11px 0; cursor: pointer; min-height: 44px; }
-.seg button[aria-selected="true"] { background: var(--surface-2); color: var(--fg); box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset; }
+.faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.face { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 9px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; color: var(--muted); font: 500 0.78rem var(--font); cursor: pointer; min-height: 44px; }
+.face canvas { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 4px; background: #000; }
+.face[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: var(--surface-2); }
+.face:active, .chip:active { transform: scale(0.97); }
 
-.pane { display: flex; flex-direction: column; gap: 14px; }
-.pane[hidden] { display: none; }
-
-/* Farben */
-.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-.sw { aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; position: relative; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
-.sw[aria-pressed="true"]::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--fg); }
+.swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 8px; }
+.sw { aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; position: relative; padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+.sw[aria-pressed="true"]::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--fg); }
 .sw.custom { background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); overflow: hidden; }
 .sw.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 
-/* Uhr / Bild */
-.wide { font: 600 0.95rem var(--font); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  padding: 14px; cursor: pointer; min-height: 52px; width: 100%; }
-.wide:active, .seg button:active, .chip:active { transform: scale(0.98); }
-.wide[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.filebtn { position: relative; overflow: hidden; display: grid; place-items: center; }
-.filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-
-/* Helligkeit */
 .bright { display: flex; align-items: center; gap: 14px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-top: auto; }
 .bright svg { flex: none; color: var(--muted); }
 .bright output { font: 600 0.9rem var(--font); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; color: var(--muted); }
 input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px; background: transparent; margin: 0; }
-input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
-  background: linear-gradient(90deg, var(--fg) var(--p, 50%), var(--line) var(--p, 50%)); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--fg); margin-top: -10px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--fg) var(--p, 50%), var(--line) var(--p, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--fg); margin-top: -10px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
 input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--fg); }
 input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--fg); }
@@ -91,16 +75,14 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 [aria-disabled="true"] { opacity: 0.35; pointer-events: none; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Details */
 details { color: var(--muted); font-size: 0.85rem; }
 summary { cursor: pointer; padding: 6px 0; list-style: none; text-align: center; }
 summary::-webkit-details-marker { display: none; }
+.row { display: flex; gap: 8px; margin-top: 8px; }
+.small { flex: 1; font: 500 0.85rem var(--font); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 44px; cursor: pointer; }
 .log { margin-top: 8px; background: #08090b; color: #aeb6c6; font: 11px/1.5 ui-monospace, "SF Mono", Menlo, monospace; border-radius: 10px;
   padding: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .log .rx { color: #7fd4a0; } .log .err { color: var(--bad); }
-.row { display: flex; gap: 8px; margin-top: 8px; }
-.row .wide { min-height: 44px; padding: 10px; font-size: 0.85rem; }
-
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0;
   background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-weight: 500;
   transition: opacity 0.2s, transform 0.2s; pointer-events: none; max-width: calc(100% - 32px); text-align: center; }
@@ -116,29 +98,13 @@ summary::-webkit-details-marker { display: none; }
   </header>
 
   <div class="screen">
-    <canvas id="preview" width="32" height="32" aria-label="Vorschau des Pixoo-Displays"></canvas>
+    <canvas id="preview" width="32" height="32" aria-label="Vorschau der Uhr"></canvas>
     <div id="veil" class="veil"><button id="connect" class="big" type="button">Verbinden</button></div>
   </div>
 
   <div id="controls" aria-disabled="true" style="display: contents;">
-    <nav class="seg" role="tablist" aria-label="Modus">
-      <button role="tab" id="tab-colour" aria-selected="true" aria-controls="pane-colour" type="button">Farbe</button>
-      <button role="tab" id="tab-clock" aria-selected="false" aria-controls="pane-clock" type="button">Uhr</button>
-      <button role="tab" id="tab-image" aria-selected="false" aria-controls="pane-image" type="button">Bild</button>
-    </nav>
-
-    <section class="pane" id="pane-colour" role="tabpanel" aria-labelledby="tab-colour">
-      <div class="swatches" id="swatches"></div>
-    </section>
-
-    <section class="pane" id="pane-clock" role="tabpanel" aria-labelledby="tab-clock" hidden>
-      <button class="wide" id="clockBtn" type="button">Uhr anzeigen</button>
-    </section>
-
-    <section class="pane" id="pane-image" role="tabpanel" aria-labelledby="tab-image" hidden>
-      <label class="wide filebtn" for="file">Foto wählen<input id="file" type="file" accept="image/*"></label>
-    </section>
-
+    <div class="faces" id="faces" role="group" aria-label="Zifferblatt"></div>
+    <div class="swatches" id="swatches" role="group" aria-label="Farbe"></div>
     <div class="bright">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
@@ -151,9 +117,9 @@ summary::-webkit-details-marker { display: none; }
   <details>
     <summary>Details</summary>
     <div class="row">
-      <button class="wide" id="reinit" type="button">Neu anmelden</button>
-      <button class="wide" id="disconnect" type="button">Trennen</button>
-      <button class="wide" id="copy" type="button">Protokoll kopieren</button>
+      <button class="small" id="reinit" type="button">Neu anmelden</button>
+      <button class="small" id="disconnect" type="button">Trennen</button>
+      <button class="small" id="copy" type="button">Protokoll kopieren</button>
     </div>
     <div id="log" class="log" role="log"></div>
   </details>
@@ -171,13 +137,11 @@ summary::-webkit-details-marker { display: none; }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const hex = (u8) => Array.from(u8, b => b.toString(16).padStart(2, "0")).join(" ");
 
-  // ---------- Speicher (nur Bequemlichkeit) ----------
   const store = {
     get(k, d) { try { const v = localStorage.getItem("pixontrol." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("pixontrol." + k, JSON.stringify(v)); } catch (e) {} },
   };
 
-  // ---------- Protokoll / Rückmeldung ----------
   const logEl = $("log");
   function log(cls, text) {
     const d = document.createElement("div");
@@ -193,28 +157,97 @@ summary::-webkit-details-marker { display: none; }
   }
   function setChip(state, text) { $("chip").dataset.state = state; $("chipText").textContent = text; }
 
-  // ---------- Vorschau ----------
-  const pv = $("preview").getContext("2d");
-  function previewFill(r, g, b) { pv.fillStyle = `rgb(${r},${g},${b})`; pv.fillRect(0, 0, 32, 32); }
-  function previewPixels(px) {
-    const img = pv.createImageData(32, 32);
-    for (let i = 0; i < 1024; i++) { img.data[i * 4] = px[i][0]; img.data[i * 4 + 1] = px[i][1]; img.data[i * 4 + 2] = px[i][2]; img.data[i * 4 + 3] = 255; }
-    pv.putImageData(img, 0, 0);
-  }
-  // Uhr-Vorschau in 3×5-Ziffern
+  // ---------- Zifferblätter (Divoom-Uhrtypen 0–5) und Vorschau ----------
+  const FACES = [
+    { id: 0, name: "Vollbild" },
+    { id: 1, name: "Regenbogen" },
+    { id: 2, name: "Rahmen" },
+    { id: 3, name: "Analog eckig" },
+    { id: 4, name: "Negativ" },
+    { id: 5, name: "Analog rund" },
+  ];
+  const COLOURS = ["#ffffff", "#ff2d20", "#ff8a00", "#ffd400", "#34d058", "#00c2b8", "#1e90ff", "#a63dff"];
   const DIG = ["111101101101111","010110010010111","111001111100111","111001011001111","101101111001001","111100111001111","111100111101111","111001001010010","111101111101111","111101111001111"];
-  function previewClock() {
-    pv.fillStyle = "#000"; pv.fillRect(0, 0, 32, 32);
-    const n = new Date(), s = String(n.getHours()).padStart(2, "0") + String(n.getMinutes()).padStart(2, "0");
-    pv.fillStyle = "#fff";
-    const xs = [7, 11, 18, 22];
-    for (let k = 0; k < 4; k++) { const g = DIG[+s[k]]; for (let i = 0; i < 15; i++) if (g[i] === "1") pv.fillRect(xs[k] + i % 3, 13 + (i / 3 | 0), 1, 1); }
-    pv.fillRect(15, 14, 1, 1); pv.fillRect(15, 16, 1, 1);
+  let face = store.get("face", 0), colour = store.get("colour", "#ffffff");
+  const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+  function digits(g, text, x0, y0, col) {
+    const xs = [x0, x0 + 4, x0 + 11, x0 + 15];
+    for (let k = 0; k < 4; k++) {
+      const d = DIG[+text[k]];
+      for (let i = 0; i < 15; i++) if (d[i] === "1") { g.fillStyle = typeof col === "function" ? col(xs[k] + i % 3) : col; g.fillRect(xs[k] + i % 3, y0 + (i / 3 | 0), 1, 1); }
+    }
+    g.fillStyle = typeof col === "function" ? col(x0 + 8) : col;
+    g.fillRect(x0 + 8, y0 + 1, 1, 1); g.fillRect(x0 + 8, y0 + 3, 1, 1);
   }
-  function previewIdle() {
-    pv.fillStyle = "#000"; pv.fillRect(0, 0, 32, 32);
-    pv.fillStyle = "#1b1d23";
-    for (let y = 0; y < 32; y += 2) for (let x = (y / 2) % 2 * 2; x < 32; x += 4) pv.fillRect(x, y, 1, 1);
+  function hand(g, cx, cy, ang, len, col) {
+    g.fillStyle = col;
+    for (let r = 0; r <= len; r += 0.5) g.fillRect(Math.round(cx + Math.sin(ang) * r), Math.round(cy - Math.cos(ang) * r), 1, 1);
+  }
+  function drawFace(g, id, hexCol) {
+    const n = new Date(), t = String(n.getHours()).padStart(2, "0") + String(n.getMinutes()).padStart(2, "0");
+    const col = hexCol;
+    g.fillStyle = "#000"; g.fillRect(0, 0, 32, 32);
+    if (id === 0) digits(g, t, 7, 13, col);
+    if (id === 1) digits(g, t, 7, 13, (x) => `hsl(${(x - 7) * 18},100%,55%)`);
+    if (id === 2) { g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(4.5, 9.5, 23, 13); digits(g, t, 7, 13, col); }
+    if (id === 4) { g.fillStyle = col; g.fillRect(0, 9, 32, 14); digits(g, t, 7, 13, "#000"); }
+    if (id === 3 || id === 5) {
+      g.fillStyle = col;
+      for (let h = 0; h < 12; h++) {
+        const a = h / 12 * 2 * Math.PI;
+        if (id === 5) g.fillRect(Math.round(15.5 + Math.sin(a) * 13), Math.round(15.5 - Math.cos(a) * 13), 1, 1);
+        else {
+          const s = Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a)));
+          g.fillRect(Math.round(15.5 + Math.sin(a) / s * 13), Math.round(15.5 - Math.cos(a) / s * 13), 1, 1);
+        }
+      }
+      const hr = (n.getHours() % 12 + n.getMinutes() / 60) / 12 * 2 * Math.PI, mi = n.getMinutes() / 60 * 2 * Math.PI;
+      hand(g, 15.5, 15.5, hr, 6, col); hand(g, 15.5, 15.5, mi, 10, col);
+    }
+  }
+  const pv = $("preview").getContext("2d");
+  const thumbs = [];
+  function redraw() {
+    drawFace(pv, face, colour);
+    for (const t of thumbs) drawFace(t.g, t.id, colour);
+  }
+  function renderFaces() {
+    const box = $("faces"); box.textContent = ""; thumbs.length = 0;
+    for (const f of FACES) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "face"; b.setAttribute("aria-pressed", String(f.id === face));
+      const c = document.createElement("canvas"); c.width = c.height = 32;
+      b.appendChild(c); b.appendChild(document.createTextNode(f.name));
+      b.addEventListener("click", () => { face = f.id; store.set("face", face); renderFaces(); redraw(); sendClock(); });
+      box.appendChild(b);
+      thumbs.push({ id: f.id, g: c.getContext("2d") });
+    }
+  }
+  function renderSwatches() {
+    const box = $("swatches"); box.textContent = "";
+    for (const c of COLOURS) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "sw"; b.style.background = c; b.setAttribute("aria-label", "Farbe " + c);
+      b.setAttribute("aria-pressed", String(c === colour));
+      b.addEventListener("click", () => pickColour(c));
+      box.appendChild(b);
+    }
+    const custom = document.createElement("label");
+    custom.className = "sw custom"; custom.setAttribute("aria-label", "Eigene Farbe");
+    custom.setAttribute("aria-pressed", String(!COLOURS.includes(colour)));
+    const inp = document.createElement("input"); inp.type = "color"; inp.value = colour; inp.id = "customColour";
+    inp.addEventListener("input", () => pickColour(inp.value, true));
+    inp.addEventListener("change", () => pickColour(inp.value));
+    custom.appendChild(inp); box.appendChild(custom);
+  }
+  let colourTimer = null;
+  function pickColour(c, live) {
+    colour = c; store.set("colour", c);
+    if (!live) renderSwatches();
+    redraw();
+    clearTimeout(colourTimer);
+    colourTimer = setTimeout(sendClock, live ? 150 : 0);
   }
 
   // ---------- BLE-Sitzung ----------
@@ -232,7 +265,7 @@ summary::-webkit-details-marker { display: none; }
   function packet(payload) {
     const s = seq; seq = (seq + 1) & 0xffff;
     const len = 7 + payload.length;
-    const out = new Uint8Array(6 + 5 + payload.length + 2);
+    const out = new Uint8Array(11 + payload.length + 2);
     out.set([0xfe, 0xef, 0xaa, 0x55, len & 0xff, len >> 8, s >> 8, s & 0xff, 0, 0, 0], 0);
     out.set(payload, 11);
     let sum = (len & 0xff) + (len >> 8);
@@ -248,7 +281,6 @@ summary::-webkit-details-marker { display: none; }
     log("tx", "→ " + (bytes.length > 48 ? hex(bytes.slice(0, 24)) + ` … (${bytes.length} B)` : hex(bytes)));
   }
   const send = (p) => write(packet(Uint8Array.from(p)));
-  // alle Befehle nacheinander, nie überlappend
   function enqueue(fn) {
     queue = queue.then(fn).catch(e => { log("err", "Fehler: " + (e && e.message || e)); toast("Senden fehlgeschlagen"); });
     return queue;
@@ -258,7 +290,6 @@ summary::-webkit-details-marker { display: none; }
     0x11,0x01,0x0E,0x0A,0x0D,0x0A,0x0D,0x0A,0x0F,0x01,0x14,0x01,0x16,0x01,0x13,0x01,0x11,0x01,0x0E,0x0A,0x0D,0x0A,0x0C,0x0C,0x0D,0x04,0x11,0x04,
     0x12,0x03,0x10,0x04,0x0D,0x02,0x0C,0x0B,0x0B,0x0C,0x0B,0x0C,0x0D,0x03,0x11,0x03,0x13,0x02,0x0F,0x02,0x0E,0x01,0x0D,0x0A,0x0C,0x0A,0x0C,0x0A,
     0x0D,0x02,0x10,0x03,0x11,0x03,0x10,0x03];
-
   function setUtc() {
     const n = new Date(), p = (v) => String(v).padStart(2, "0");
     const t = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`;
@@ -291,9 +322,14 @@ summary::-webkit-details-marker { display: none; }
     setChip("on", device && device.name ? device.name.replace(/-L$/, "") : "Verbunden");
     $("veil").hidden = true;
     $("controls").setAttribute("aria-disabled", "false");
-    await send([0x74, +$("bright").value]);
+    await send([0x74, +$("bright").value]); await sleep(GAP);
+    await send(clockPayload());
     log("info", "Angemeldet");
   }
+
+  // Uhr: 45 00 01 TYP Zeit Wetter Temperatur Kalender R G B
+  function clockPayload() { return [0x45, 0x00, 0x01, face, 0x01, 0x00, 0x00, 0x00, ...rgb(colour)]; }
+  function sendClock() { if (ready) enqueue(() => send(clockPayload())); }
 
   function onDisconnected() {
     ready = false; wChar = null;
@@ -302,7 +338,6 @@ summary::-webkit-details-marker { display: none; }
     $("controls").setAttribute("aria-disabled", "true");
     log("info", "Verbindung getrennt");
   }
-
   async function connectTo(dev) {
     device = dev;
     device.removeEventListener("gattserverdisconnected", onDisconnected);
@@ -316,135 +351,46 @@ summary::-webkit-details-marker { display: none; }
     await n.startNotifications();
     await login();
   }
-
+  async function choose() {
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SERVICE] });
+    store.set("deviceId", dev.id);
+    await enqueue(() => connectTo(dev));
+  }
   async function connect() {
     if (!navigator.bluetooth) { toast("Bitte in Bluefy öffnen"); return; }
     $("connect").disabled = true;
     try {
+      if (!device && navigator.bluetooth.getDevices) {
+        try {
+          const known = await navigator.bluetooth.getDevices();
+          device = known.find(d => d.id === store.get("deviceId", null)) || known.find(d => /^Pixoo/i.test(d.name || "")) || null;
+        } catch (e) { device = null; }
+      }
       if (device && !device.gatt.connected) {
         await enqueue(() => connectTo(device));
+        if (!ready) { device = null; await choose(); }
       } else {
-        const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [SERVICE] });
-        await enqueue(() => connectTo(dev));
+        await choose();
       }
       if (!ready) throw new Error("Anmeldung fehlgeschlagen");
     } catch (e) {
-      if (e && e.name === "NotFoundError") { setChip("off", "Getrennt"); }
-      else { setChip("err", "Fehler"); toast(e && e.name === "NetworkError" ? "Pixoo nicht erreichbar" : "Verbindung fehlgeschlagen"); log("err", String(e && e.message || e)); }
+      if (e && e.name === "NotFoundError") setChip("off", "Getrennt");
+      else { setChip("err", "Fehler"); toast("Verbindung fehlgeschlagen"); log("err", String(e && e.message || e)); }
     } finally { $("connect").disabled = false; }
-  }
-
-  // ---------- Bedienung ----------
-  const COLOURS = ["#ffffff","#ff2d20","#ff8a00","#ffd400","#34d058","#00c2b8","#1e90ff","#3d3dff","#a63dff","#ff3da6","#ffb38a"];
-  let mode = "colour", colour = store.get("colour", "#ffffff");
-  const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-
-  function renderSwatches() {
-    const box = $("swatches"); box.textContent = "";
-    for (const c of COLOURS) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "sw"; b.style.background = c; b.setAttribute("aria-label", "Farbe " + c);
-      b.setAttribute("aria-pressed", String(c === colour));
-      b.addEventListener("click", () => pickColour(c));
-      box.appendChild(b);
-    }
-    const custom = document.createElement("label");
-    custom.className = "sw custom"; custom.setAttribute("aria-label", "Eigene Farbe");
-    custom.setAttribute("aria-pressed", String(!COLOURS.includes(colour)));
-    const inp = document.createElement("input"); inp.type = "color"; inp.value = colour; inp.id = "customColour";
-    inp.addEventListener("input", () => pickColour(inp.value, true));
-    inp.addEventListener("change", () => pickColour(inp.value));
-    custom.appendChild(inp); box.appendChild(custom);
-  }
-
-  let colourTimer = null;
-  function pickColour(c, live) {
-    colour = c; store.set("colour", c);
-    previewFill(...rgb(c));
-    if (!live) renderSwatches();
-    clearTimeout(colourTimer);
-    colourTimer = setTimeout(() => { if (ready) enqueue(() => send([0x45, 0x01, ...rgb(c), +$("bright").value, 0x00, 0x01])); }, live ? 120 : 0);
-  }
-
-  function showClock() {
-    previewClock();
-    if (ready) enqueue(() => send([0x45, 0x00]));
-    $("clockBtn").setAttribute("aria-pressed", "true");
-  }
-
-  // Bild: mittig quadratisch zuschneiden, auf 32×32 verkleinern, höchstens 256 Farben
-  async function sendPhoto(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-      const c = document.createElement("canvas"); c.width = c.height = 32;
-      const g = c.getContext("2d");
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-      const s = Math.min(img.naturalWidth, img.naturalHeight);
-      g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 32, 32);
-      const d = g.getImageData(0, 0, 32, 32).data;
-      let px = [];
-      for (let i = 0; i < 1024; i++) px.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
-      px = limitColours(px, 256);
-      previewPixels(px);
-      if (ready) await enqueue(() => send(imagePayload(px)));
-      toast("Bild gesendet");
-    } catch (e) { toast("Bild konnte nicht geladen werden"); log("err", String(e)); }
-    finally { URL.revokeObjectURL(url); }
-  }
-  function limitColours(px, max) {
-    for (let bits = 8; bits >= 3; bits--) {
-      const m = (0xff << (8 - bits)) & 0xff;
-      const q = px.map(([r, g, b]) => [r & m, g & m, b & m]);
-      if (new Set(q.map(([r, g, b]) => (r << 16) | (g << 8) | b)).size <= max) return q;
-    }
-    return px.map(([r, g, b]) => [r & 0xe0, g & 0xe0, b & 0xc0]);
-  }
-  function imagePayload(px) {
-    const map = new Map(), pal = [];
-    const idx = px.map(([r, g, b]) => { const k = (r << 16) | (g << 8) | b; if (!map.has(k)) { map.set(k, pal.length); pal.push([r, g, b]); } return map.get(k); });
-    let bits = 1; while ((1 << bits) < pal.length) bits++;
-    const data = new Uint8Array(Math.ceil(1024 * bits / 8) + 1);
-    let bit = 0;
-    for (const v of idx) {
-      const bi = bit >> 3, off = bit & 7, val = v << off;
-      data[bi] |= val & 0xff; if (off + bits > 8) data[bi + 1] |= (val >> 8) & 0xff; if (off + bits > 16) data[bi + 2] |= (val >> 16) & 0xff;
-      bit += bits;
-    }
-    const n = pal.length, fs = 8 + n * 3 + data.length;
-    return [0x44, 0x00, 0x0A, 0x0A, 0x04, 0xAA, fs & 0xff, fs >> 8, 0x00, 0x00, 0x03, n & 0xff, n >> 8, ...pal.flat(), ...data];
   }
 
   // Helligkeit: sofort in der Anzeige, an den Pixoo gedrosselt
   let brightTimer = null, brightSent = 0;
+  function showBright(v) { $("brightVal").textContent = v; $("bright").style.setProperty("--p", ((v - 1) / 99 * 100) + "%"); }
   function setBright(v, final) {
-    $("brightVal").textContent = v;
-    $("bright").style.setProperty("--p", ((v - 1) / 99 * 100) + "%");
-    store.set("bright", v);
+    showBright(v); store.set("bright", v);
     clearTimeout(brightTimer);
     const run = () => { brightSent = Date.now(); if (ready) enqueue(() => send([0x74, v])); };
     if (final || Date.now() - brightSent > 150) run(); else brightTimer = setTimeout(run, 150);
   }
 
-  function selectTab(name) {
-    mode = name;
-    for (const t of ["colour", "clock", "image"]) {
-      $("tab-" + t).setAttribute("aria-selected", String(t === name));
-      $("pane-" + t).hidden = t !== name;
-    }
-    if (name === "colour") { previewFill(...rgb(colour)); if (ready) pickColour(colour); }
-    if (name === "clock") showClock();
-    store.set("tab", name);
-  }
-
-  // ---------- Verdrahtung ----------
   $("connect").addEventListener("click", connect);
   $("chip").addEventListener("click", () => { if (!ready) connect(); });
-  $("tab-colour").addEventListener("click", () => selectTab("colour"));
-  $("tab-clock").addEventListener("click", () => selectTab("clock"));
-  $("tab-image").addEventListener("click", () => selectTab("image"));
-  $("clockBtn").addEventListener("click", showClock);
-  $("file").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) sendPhoto(f); e.target.value = ""; });
   $("bright").addEventListener("input", (e) => setBright(+e.target.value, false));
   $("bright").addEventListener("change", (e) => setBright(+e.target.value, true));
   $("reinit").addEventListener("click", () => { if (device && device.gatt.connected) enqueue(login); });
@@ -453,14 +399,10 @@ summary::-webkit-details-marker { display: none; }
     try { await navigator.clipboard.writeText(logEl.innerText); toast("Protokoll kopiert"); }
     catch (e) { const r = document.createRange(); r.selectNodeContents(logEl); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Protokoll markiert"); }
   });
-  setInterval(() => { if (mode === "clock") previewClock(); }, 15000);
 
-  // Start
-  const b = store.get("bright", 60); $("bright").value = b; $("brightVal").textContent = b; $("bright").style.setProperty("--p", ((b - 1) / 99 * 100) + "%");
-  renderSwatches();
-  previewIdle();
-  const t = store.get("tab", "colour");
-  if (t !== "colour") { mode = t; for (const x of ["colour", "clock", "image"]) { $("tab-" + x).setAttribute("aria-selected", String(x === t)); $("pane-" + x).hidden = x !== t; } }
+  const b = store.get("bright", 60); $("bright").value = b; showBright(b);
+  renderFaces(); renderSwatches(); redraw();
+  setInterval(redraw, 20000);
   if (!navigator.bluetooth) { setChip("err", "Nur in Bluefy"); $("connect").disabled = true; $("connect").textContent = "In Bluefy öffnen"; }
 })();
 </script>
